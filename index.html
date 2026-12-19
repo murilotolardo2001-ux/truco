@@ -158,9 +158,10 @@ function status(m){return winner(m)!=null?'done':m.games.some(g=>g[0]||g[1])?'li
 function normalize(m){let a=0,b=0;for(let i=0;i<m.games.length;i++){const g=m.games[i];if(gameDone(g,m)){g[0]>g[1]?a++:b++;if(a>=need(m)||b>=need(m)){m.games=m.games.slice(0,i+1);break}}}}
 const cmp=(x,y)=>y.V-x.V||y.PF-x.PF||x.PS-y.PS||tn(x.id).localeCompare(tn(y.id));
 function table(ids,stages){const r={};ids.forEach(id=>r[id]={id,J:0,V:0,D:0,PF:0,PS:0});
-  S.matches.filter(m=>stages.includes(m.stage)).forEach(m=>{const w=winner(m);if(w==null)return;
-    m.games.forEach(g=>{if(!gameDone(g,m))return;r[m.t1].PF+=g[0];r[m.t1].PS+=g[1];r[m.t2].PF+=g[1];r[m.t2].PS+=g[0]});
-    r[m.t1].J++;r[m.t2].J++;r[w].V++;r[loser(m)].D++});
+  S.matches.filter(m=>stages.includes(m.stage)).forEach(m=>{if(winner(m)==null)return;
+    m.games.forEach(g=>{if(!gameDone(g,m))return;const w1=g[0]>g[1],w=w1?m.t1:m.t2,l=w1?m.t2:m.t1;
+      r[m.t1].PF+=g[0];r[m.t1].PS+=g[1];r[m.t2].PF+=g[1];r[m.t2].PS+=g[0];
+      r[m.t1].J++;r[m.t2].J++;r[w].V++;r[l].D++})});
   return Object.values(r).sort(cmp)}
 function stageLabel(m){return{A:'Grupo A · melhor de 3',B:'Grupo B · melhor de 3',L:'Partida única',SF1:'Semifinal 1',SF2:'Semifinal 2',F:'Final','3P':'Disputa de 3º lugar'}[m.stage]+(KO.includes(m.stage)&&m.bo>1?' · melhor de 3':'')}
 
@@ -222,7 +223,7 @@ function renderClass(){let h='';const st=S.mode==='groups'?[['A',0],['B',1]]:[['
   st.forEach(([s,gi])=>{const t=table(S.groups[gi],[s]);
     h+=`<div class="card"><h2>${S.mode==='groups'?'Grupo '+s:'Classificação'}</h2><table><thead><tr><th>#</th><th class="l">Trio</th><th>V</th><th>J</th><th>PF</th><th>PS</th><th>Saldo</th></tr></thead><tbody>`+
     t.map((r,i)=>`<tr class="${i<q?'q':''}"><td>${i+1}</td><td class="l">${esc(tn(r.id))}</td><td><b>${r.V}</b></td><td>${r.J}</td><td>${r.PF}</td><td>${r.PS}</td><td>${r.PF-r.PS>0?'+':''}${r.PF-r.PS}</td></tr>`).join('')+`</tbody></table></div>`});
-  h+=`<p class="hint">Ordem: 1) vitórias · 2) mais pontos feitos · 3) menos pontos sofridos. Em amarelo, quem está indo para o mata-mata. A partida entra na tabela quando o resultado é enviado.</p>`;
+  h+=`<p class="hint">Ordem: 1) vitórias (cada jogo vencido conta, inclusive dentro da melhor de 3) · 2) mais pontos feitos · 3) menos pontos sofridos. Em amarelo, quem está indo para o mata-mata. A partida entra na tabela quando o resultado é enviado.</p>`;
   if(canEdit()&&!S.matches.some(m=>m.games.some(g=>g[0]||g[1])))h+=`<button class="btn ghost" data-a="redraw">${S.mode==='groups'?'Sortear grupos de novo':'Sortear ordem dos jogos de novo'}</button>`;
   return h}
 
@@ -389,23 +390,28 @@ function applyStruct(v){let ns=null;
   if(keep&&S&&S.matches.find(m=>m.id===keep.id)){modal=null;refresh();modal=keep}else{modal=null;refresh()}
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   safeRender()}
-async function claim(role,code){if(!db||!fbUid)return toast('Ainda conectando, tente em instantes');
+async function claim(role,code){if(!db||!fbUid){connect();return toast('Conectando ao servidor… tente de novo em instantes')}
   try{await db.ref('claims/'+role+'/'+fbUid).set(code)}catch(e){return toast('Código errado')}
   if(role==='org'){owner=true;editor=true}else editor=true;
   closeDlg();toast(role==='org'?'Você entrou como organizador':'Você entrou como marcador');
   if(role==='org'&&loaded&&!remoteExists&&S&&MODE==='main'){if(S.tid==='local')S.tid=uid();save();S.matches.forEach(m=>{if(m.games.length)pushResult(m,true)})}
   render()}
-(async()=>{if(!FB||!window.firebase){if(MODE==='scorer'){loaded=true;render()}return}
-  owner=false;live=true;setNet('Conectando…');
-  const tm=setTimeout(()=>setNet(S?'Sem conexão: o placar pode estar desatualizado':'Ainda não consegui conectar ao servidor'),10000);
-  try{firebase.initializeApp(FB);const cred=await firebase.auth().signInAnonymously();fbUid=cred.user.uid;db=firebase.database()}
-  catch(e){clearTimeout(tm);setNet('Não consegui conectar ao servidor');return}
+let started=false,connecting=false,tm;
+async function connect(){if(connecting||fbUid)return;connecting=true;setNet('Conectando…');
+  clearTimeout(tm);tm=setTimeout(()=>{if(!fbUid)setNet('Ainda não consegui conectar ao servidor')},10000);
+  try{if(!firebase.apps.length)firebase.initializeApp(FB);const cred=await firebase.auth().signInAnonymously();fbUid=cred.user.uid;db=firebase.database()}
+  catch(e){connecting=false;clearTimeout(tm);setNet('Erro ao conectar ('+String(e&&(e.code||e.message)||'desconhecido').slice(0,80)+'). Toque na 🔑 para tentar de novo');return}
+  connecting=false;clearTimeout(tm);
   try{const [o,mk]=await Promise.all([db.ref('claims/org/'+fbUid).get(),db.ref('claims/marc/'+fbUid).get()]);if(o.exists()){owner=true;editor=true}if(mk.exists())editor=true}catch(e){}
+  listen()}
+(async()=>{if(!FB||!window.firebase){live=false;owner=true;setNet(window.firebase?'':'Não carregou o Firebase. Confira a internet e recarregue');if(MODE==='scorer'){loaded=true;render()}return}
+  owner=false;live=true;connect()})();
+function listen(){
   db.ref('resultados').on('value',snap=>{const all=snap.val()||{};let ch=false;
     Object.keys(all).forEach(k=>{const x=all[k];if(!x)return;try{const g=JSON.parse(x.g);if(!Array.isArray(g))return;const prev=RES[k],nv={g,fin:!!x.fin};
       if(!prev||JSON.stringify(prev)!==JSON.stringify(nv)){RES[k]=nv;ch=true}}catch(e){}});
     if(ch&&S){refresh();safeRender()}},()=>{});
-  db.ref('torneio').on('value',snap=>{clearTimeout(tm);if(netMsg)setNet('');const v=snap.val();remoteExists=!!v;
+  db.ref('torneio').on('value',snap=>{if(netMsg)setNet('');const v=snap.val();remoteExists=!!v;
     if(!loaded){loaded=true;
       if(v)applyStruct(v);
       else if(owner&&MODE==='main'&&S){if(S.tid==='local')S.tid=uid();save();S.matches.forEach(m=>{if(m.games.length)pushResult(m,true)})}
@@ -414,7 +420,7 @@ async function claim(role,code){if(!db||!fbUid)return toast('Ainda conectando, t
     if(owner&&MODE==='main'&&(W['torneio']?.busy||W['torneio']?.next))return;
     applyStruct(v)},()=>{clearTimeout(tm);setNet('Conexão perdida: mostrando o último placar recebido')});
   render();
-})();
+}
 function setNet(m){netMsg=m;safeRender()}
 }
 
