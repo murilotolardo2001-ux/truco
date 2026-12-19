@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Torneio de Truco</title>
+<meta name="description" content="Gerenciador de campeonato de truco entre trios: cadastra os times, sorteia grupos ou monta todos contra todos, lança o placar jogo a jogo com botões de +1, +3, +6, +9 e +12 e atualiza a classificação por vitórias, pontos feitos e pontos sofridos. Gera semifinais, final e disputa de terceiro lugar. Quem abre o link acompanha o placar ao vivo. Um modo marcador permite que uma pessoa por mesa marque os tentos e envie o resultado da partida. Visual de mesa de baralho em vermelho e branco, pensado para celular.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#141212);--card:light-dark(#fff,#1f1b1b);--ink:light-dark(#1a1414,#f3eeee);--mut:light-dark(#6d6262,#a99d9d);--line:light-dark(#e6dfdf,#352d2d);--red:#c1272d;--redd:light-dark(#9e1d22,#e0464c);--gold:#ffc61a;--goldbg:light-dark(#fff4cc,#3a3010);--ok:light-dark(#1d7a46,#4fc785)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:40px}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;line-height:1.1;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--red);color:#fff;padding:18px 16px 0;position:sticky;top:0;z-index:5}
+.hw{max-width:760px;margin:0 auto}
+.ht{display:flex;align-items:center;gap:10px}
+.ht h1{font-size:clamp(24px,6vw,34px);font-weight:900;flex:1}
+.ht h1 small{display:block;font:600 13px Inter,sans-serif;opacity:.85;margin-top:2px}
+.ib{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:18px}
+#tabs{display:flex;gap:4px;margin-top:14px}
+.tab{flex:1;min-height:44px;border:0;background:transparent;color:#fff;opacity:.75;font-weight:700;border-bottom:4px solid transparent}
+.tab.on{opacity:1;border-color:var(--gold)}
+.live,.net{display:inline-block;margin-left:8px;font-weight:700;color:var(--gold)}
+.net{display:block;margin:4px 0 0;color:#fff;opacity:.9;font-weight:600}
+</style>
+<header><div class="hw">
+  <div class="ht"><h1 id="title">Torneio de Truco<small>Gerenciador do campeonato</small></h1>
+    <button class="ib" id="bCopy" data-a="copy" title="Copiar classificação" aria-label="Copiar classificação" hidden>⧉</button>
+    <button class="ib" id="bKey" data-a="join" title="Entrar com código" aria-label="Entrar com código" hidden>🔑</button>
+    <button class="ib" id="bNew" data-a="new" title="Novo torneio" aria-label="Novo torneio" hidden>↺</button>
+  </div>
+  <nav id="tabs"></nav>
+</div></header>
+
+<style>
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-size:20px;margin-bottom:12px}
+h3{font-size:15px;color:var(--mut);margin:18px 2px 8px;font-weight:700}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+input[type=text],select{width:100%;min-height:46px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.nm{margin-bottom:8px}
+.stepper{display:flex;align-items:center;gap:14px}
+.stepper button{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:24px;font-weight:700}
+.stepper b{font:900 34px Archivo,sans-serif;min-width:48px;text-align:center}
+.hint{color:var(--mut);font-size:14px;margin:8px 0}
+.c{text-align:center}
+.btn{display:block;width:100%;min-height:52px;border-radius:14px;border:0;font-weight:700;font-size:16px;margin-top:10px}
+.btn.gold{background:var(--red);color:#fff}
+.btn.ghost{background:transparent;border:1px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px}.row .btn{flex:1}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:12px;color:var(--mut);font-weight:600;padding:6px 4px;text-align:center}
+td{padding:10px 4px;text-align:center;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.l{text-align:left}
+td.l{font-weight:600;overflow-wrap:anywhere}
+tr.q td{background:var(--goldbg)}
+tr.q td:first-child{box-shadow:inset 4px 0 var(--gold)}
+.prog{height:10px;border-radius:6px;background:var(--line);overflow:hidden}
+.prog div{height:100%;background:var(--red)}
+.match{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.match.live{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+.mtop{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-bottom:6px;gap:8px}
+.match.pend .st{color:var(--redd);font-weight:700}
+.match.done .st{color:var(--ok);font-weight:700}
+.mrow{display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:17px;gap:10px}
+.mrow span{overflow-wrap:anywhere}
+.mrow b{font:900 22px Archivo,sans-serif;min-width:28px;text-align:right}
+.mrow.win{font-weight:700}.mrow.win b{color:var(--red)}
+.gs{font-size:13px;color:var(--mut);margin-top:4px}
+.ph{border-style:dashed;color:var(--mut);text-align:center;padding:20px}
+.pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;text-align:center;margin-top:6px}
+.pod div{border-radius:12px 12px 0 0;padding:12px 6px;font-weight:700;overflow-wrap:anywhere}
+.pod .p1{background:var(--gold);color:#1a1414;min-height:150px}
+.pod .p2{background:var(--line);min-height:115px}
+.pod .p3{background:var(--goldbg);min-height:90px}
+.pod em{display:block;font:900 30px Archivo,sans-serif;font-style:normal}
+.champ{text-align:center;font:900 26px Archivo,sans-serif;margin:6px 0 14px;color:var(--red)}
+</style>
+<main id="app"></main>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+#modal[hidden],#dlg[hidden]{display:none}
+.sheet{background:var(--card);width:100%;max-width:620px;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:94vh;overflow:auto}
+.shead{display:flex;gap:10px;align-items:flex-start}
+.shead>div{flex:1}
+.shead small{color:var(--mut);font-weight:600}
+.shead h2{font-size:20px;margin:2px 0}
+.series{font-size:14px;color:var(--mut)}
+.x{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:18px}
+.pills{display:flex;gap:6px;margin:14px 0 4px;flex-wrap:wrap}
+.pill{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.pill.on{background:var(--red);color:#fff;border-color:var(--red)}
+.pill small{opacity:.8}
+.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.side{border:1px solid var(--line);border-radius:16px;padding:12px 10px;text-align:center}
+.side.win{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+.tname{font-weight:700;font-size:15px;overflow-wrap:anywhere;min-height:2.4em;display:flex;align-items:center;justify-content:center}
+.big{width:100%;border:0;background:transparent;text-align:center;font:900 64px/1 Archivo,sans-serif;padding:6px 0;-moz-appearance:textfield}
+.big::-webkit-inner-spin-button{appearance:none}
+.side.win .big{color:var(--red)}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pad button{min-height:48px;border-radius:12px;border:0;background:var(--red);color:#fff;font-weight:800;font-size:16px}
+.pad button[data-v="1"]{background:var(--redd)}
+.pad .minus{background:var(--line);color:var(--ink)}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:30;display:flex;align-items:center;justify-content:center;padding:16px}
+#dlg .card{max-width:420px;width:100%;margin:0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+</style>
+<div id="modal" hidden></div>
+<div id="dlg" hidden></div>
+<div id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+{
+const FB={apiKey:"AIzaSyCWvroCcYrq1dR88FEsrXCZzo4OUT8TLH4",authDomain:"trucada-2026.firebaseapp.com",databaseURL:"https://trucada-2026-default-rtdb.firebaseio.com",projectId:"trucada-2026",storageBucket:"trucada-2026.firebasestorage.app",messagingSenderId:"562688002537",appId:"1:562688002537:web:00404bf9891116f1efe378"};
+const KEY='truco-torneio-v1';
+let MODE=location.hash==='#marcador'?'scorer':'main';
+let S=null, draft={title:'Torneio de Truco',n:6,names:[],target:12,koBo:3,cross:true}, tab=MODE==='scorer'?'score':'class', modal=null, dlgYes=null;
+let db=null, live=!!FB, owner=!FB, editor=false, loaded=false, netMsg='', pushT, needR=false, fbUid=null, remoteExists=false;
+let RES={};
+const W={}, RT={};
+const canEdit=()=>MODE==='main'&&(!live||owner);
+const canScore=()=>MODE==='scorer'?live&&(owner||editor):canEdit();
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GROUP=['A','B','L'], KO=['SF1','SF2','F','3P'];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ---------- regras do torneio ---------- */
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function roundRobin(ids){const t=ids.slice();if(t.length%2)t.push(null);const n=t.length,out=[];
+  for(let r=0;r<n-1;r++){const pr=[];for(let i=0;i<n/2;i++){const a=t[i],b=t[n-1-i];if(a!=null&&b!=null)pr.push(r%2?[b,a]:[a,b])}out.push(pr);t.splice(1,0,t.pop())}return out}
+const tn=id=>{const t=S.teams.find(x=>x.id===id);return t?t.name:'?'};
+const need=m=>Math.ceil(m.bo/2);
+const gameDone=(g,m)=>!!g&&Math.max(g[0],g[1])>=m.target;
+function wins(m){let a=0,b=0;m.games.forEach(g=>{if(gameDone(g,m))g[0]>g[1]?a++:b++});return[a,b]}
+function rawWinner(m){const[a,b]=wins(m);return a>=need(m)?m.t1:b>=need(m)?m.t2:null}
+function winner(m){return m.fin?rawWinner(m):null}
+function loser(m){const w=winner(m);return w==null?null:w===m.t1?m.t2:m.t1}
+function status(m){return winner(m)!=null?'done':m.games.some(g=>g[0]||g[1])?'live':'pend'}
+function normalize(m){let a=0,b=0;for(let i=0;i<m.games.length;i++){const g=m.games[i];if(gameDone(g,m)){g[0]>g[1]?a++:b++;if(a>=need(m)||b>=need(m)){m.games=m.games.slice(0,i+1);break}}}}
+const cmp=(x,y)=>y.V-x.V||y.PF-x.PF||x.PS-y.PS||tn(x.id).localeCompare(tn(y.id));
+function table(ids,stages){const r={};ids.forEach(id=>r[id]={id,J:0,V:0,D:0,PF:0,PS:0});
+  S.matches.filter(m=>stages.includes(m.stage)).forEach(m=>{const w=winner(m);if(w==null)return;
+    m.games.forEach(g=>{if(!gameDone(g,m))return;r[m.t1].PF+=g[0];r[m.t1].PS+=g[1];r[m.t2].PF+=g[1];r[m.t2].PS+=g[0]});
+    r[m.t1].J++;r[m.t2].J++;r[w].V++;r[loser(m)].D++});
+  return Object.values(r).sort(cmp)}
+function stageLabel(m){return{A:'Grupo A · melhor de 3',B:'Grupo B · melhor de 3',L:'Partida única',SF1:'Semifinal 1',SF2:'Semifinal 2',F:'Final','3P':'Disputa de 3º lugar'}[m.stage]+(KO.includes(m.stage)&&m.bo>1?' · melhor de 3':'')}
+
+function buildGroupStage(){const ids=shuffle(S.teams.map(t=>t.id));S.matches=[];S.tid=uid();S.ko=null;let k=0;
+  const mk=(st,r,a,b,bo)=>S.matches.push({id:'m'+(k++),stage:st,round:r,t1:a,t2:b,bo,target:S.target,games:[],fin:false});
+  if(S.mode==='groups'){const h=ids.length/2;S.groups=[ids.slice(0,h),ids.slice(h)];
+    ['A','B'].forEach((g,gi)=>roundRobin(S.groups[gi]).forEach((pr,r)=>pr.forEach(([a,b])=>mk(g,r+1,a,b,3))));
+  }else{S.groups=[ids];roundRobin(ids).forEach((pr,r)=>pr.forEach(([a,b])=>mk('L',r+1,a,b,1)))}}
+function seeds(){if(S.mode==='groups'){const A=table(S.groups[0],['A']),B=table(S.groups[1],['B']);
+    if(S.cross)return[[A[0].id,B[1].id,'1º A × 2º B'],[B[0].id,A[1].id,'1º B × 2º A']];
+    const p=[A[0],A[1],B[0],B[1]].sort(cmp);return[[p[0].id,p[3].id,'1º × 4º'],[p[1].id,p[2].id,'2º × 3º']]}
+  const L=table(S.groups[0],['L']);return[[L[0].id,L[3].id,'1º × 4º'],[L[1].id,L[2].id,'2º × 3º']]}
+function genKO(){S.matches=S.matches.filter(m=>!KO.includes(m.stage));S.ko=uid();
+  seeds().forEach(([a,b,note],i)=>S.matches.push({id:'s'+(i+1)+S.ko,stage:'SF'+(i+1),t1:a,t2:b,note,bo:S.koBo,target:S.target,games:[],fin:false}))}
+function syncFinals(){const s1=S.matches.find(m=>m.stage==='SF1'),s2=S.matches.find(m=>m.stage==='SF2');if(!s1||!s2)return;
+  const w1=winner(s1),w2=winner(s2),want=w1!=null&&w2!=null?{F:[w1,w2],'3P':[loser(s1),loser(s2)]}:null;
+  ['F','3P'].forEach(st=>{const m=S.matches.find(x=>x.stage===st);
+    if(!want){if(m)S.matches=S.matches.filter(x=>x!==m);return}
+    if(!m)S.matches.push({id:(st==='F'?'f':'p')+S.ko,stage:st,t1:want[st][0],t2:want[st][1],bo:S.koBo,target:S.target,games:[],fin:false});
+    else if(m.t1!==want[st][0]||m.t2!==want[st][1]){m.t1=want[st][0];m.t2=want[st][1];m.games=[];m.fin=false}})}
+
+/* ---------- dados: local + servidor ---------- */
+const rkey=m=>(S.tid||'t')+'_'+m.id;
+function overlay(){if(!live||!S)return;S.matches.forEach(m=>{if(modal&&modal.id===m.id)return;const r=RES[rkey(m)];if(r){m.games=r.g.map(x=>[x[0]|0,x[1]|0]);m.fin=!!r.fin}})}
+function refresh(){if(!S)return;overlay();syncFinals();overlay()}
+function structJSON(){return JSON.stringify(S?{...S,matches:S.matches.map(m=>({...m,games:[],fin:false}))}:null)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(live&&owner&&loaded&&MODE==='main'){clearTimeout(pushT);pushT=setTimeout(()=>writeDoc('torneio',{json:structJSON(),t:Date.now()}),250)}}
+function writeDoc(path,data){if(!db)return;const q=W[path]||(W[path]={busy:false,next:null});q.next=data;if(q.busy)return;q.busy=true;
+  (async()=>{while(q.next){const d=q.next;q.next=null;try{await db.ref(path).set(d)}
+    catch(e){toast(String(e&&(e.code||e.message)).toUpperCase().includes('PERMISSION')?'Sem permissão: entre com o código':'Falha ao salvar online. Tente de novo')}}q.busy=false})()}
+function codeCard(r){return `<div class="card c"><h2>${r==='org'?'Área do organizador':'Entrar como marcador'}</h2><p class="hint">Digite o código que o organizador passou. Sem o código, você só acompanha o placar.</p><button class="btn gold" data-a="join" data-r="${r}">Digitar código</button></div>`}
+function pushResult(m,now){if(!live||!S)return;const k=rkey(m);RES[k]={g:m.games.map(g=>g.slice()),fin:!!m.fin};
+  clearTimeout(RT[k]);const go=()=>writeDoc('resultados/'+k,{g:JSON.stringify(m.games),fin:!!m.fin,t:Date.now()});
+  now?go():RT[k]=setTimeout(go,400)}
+function safeRender(){const a=document.activeElement;if(a&&a.classList&&a.classList.contains('big')){needR=true;return}try{render()}catch(e){}}
+
+/* ---------- telas ---------- */
+function renderSetup(){const n=draft.n;while(draft.names.length<n)draft.names.push('');
+  return `<div class="card"><h2>Novo torneio</h2>
+  <label for="ttl">Nome do torneio</label><input type="text" id="ttl" value="${esc(draft.title)}">
+  <label>Quantidade de trios</label>
+  <div class="stepper"><button data-a="n-" aria-label="Menos">−</button><b>${n}</b><button data-a="n+" aria-label="Mais">+</button></div>
+  <p class="hint">${n%2?`Ímpar: todos contra todos em partida única (${n*(n-1)/2} jogos).`:`Par: sorteio em 2 grupos de ${n/2}, todos contra todos dentro do grupo, em melhor de 3 (${n/2*(n/2-1)} séries).`} Depois, os 4 melhores vão para as semifinais.</p>
+  <label>Nomes dos trios</label>
+  ${Array.from({length:n},(_,i)=>`<input type="text" class="nm" id="nm${i}" data-i="${i}" placeholder="Trio ${i+1}" value="${esc(draft.names[i])}">`).join('')}
+  </div>
+  <div class="card"><h2>Regras</h2>
+  <label for="sTarget">Cada jogo vai até</label>
+  <select id="sTarget">${[12,15,24].map(v=>`<option value="${v}" ${draft.target==v?'selected':''}>${v} pontos</option>`).join('')}</select>
+  <label for="sKo">Semifinais, final e 3º lugar</label>
+  <select id="sKo"><option value="3" ${draft.koBo==3?'selected':''}>Melhor de 3</option><option value="1" ${draft.koBo==1?'selected':''}>Partida única</option></select>
+  ${n%2?'':`<label for="sCross">Semifinais (com grupos)</label>
+  <select id="sCross"><option value="1" ${draft.cross?'selected':''}>Cruzado: 1º A × 2º B e 1º B × 2º A</option><option value="0" ${draft.cross?'':'selected'}>Ranking dos 4: 1º × 4º e 2º × 3º</option></select>`}
+  </div>
+  <button class="btn gold" data-a="start">Sortear e começar</button>`}
+
+function renderClass(){let h='';const st=S.mode==='groups'?[['A',0],['B',1]]:[['L',0]],q=S.mode==='groups'?2:4;
+  st.forEach(([s,gi])=>{const t=table(S.groups[gi],[s]);
+    h+=`<div class="card"><h2>${S.mode==='groups'?'Grupo '+s:'Classificação'}</h2><table><thead><tr><th>#</th><th class="l">Trio</th><th>V</th><th>J</th><th>PF</th><th>PS</th><th>Saldo</th></tr></thead><tbody>`+
+    t.map((r,i)=>`<tr class="${i<q?'q':''}"><td>${i+1}</td><td class="l">${esc(tn(r.id))}</td><td><b>${r.V}</b></td><td>${r.J}</td><td>${r.PF}</td><td>${r.PS}</td><td>${r.PF-r.PS>0?'+':''}${r.PF-r.PS}</td></tr>`).join('')+`</tbody></table></div>`});
+  h+=`<p class="hint">Ordem: 1) vitórias · 2) mais pontos feitos · 3) menos pontos sofridos. Em amarelo, quem está indo para o mata-mata. A partida entra na tabela quando o resultado é enviado.</p>`;
+  if(canEdit()&&!S.matches.some(m=>m.games.some(g=>g[0]||g[1])))h+=`<button class="btn ghost" data-a="redraw">${S.mode==='groups'?'Sortear grupos de novo':'Sortear ordem dos jogos de novo'}</button>`;
+  return h}
+
+function matchCard(m){const w=winner(m),[a,b]=wins(m),st=status(m),g0=m.games[0];
+  const gs=m.games.filter(g=>g[0]||g[1]).map(g=>`${g[0]}–${g[1]}`).join(' · ');
+  const v=s=>m.bo>1?(s?b:a):(g0?g0[s]:'–');
+  const click=MODE==='scorer'?canScore()&&!m.fin:canEdit(),tag=click?'button':'div';
+  const lab=st==='done'?'Encerrada':st==='live'?(m.fin?'Encerrada':'Em andamento'):(click?(MODE==='scorer'?'Marcar esta':'Lançar placar'):'Aguardando');
+  return `<${tag} class="match ${st}" data-a="open" data-id="${m.id}">
+  <div class="mtop"><span>${stageLabel(m)}${m.note?' · '+m.note:''}</span><span class="st">${lab}</span></div>
+  <div class="mrow ${w===m.t1?'win':''}"><span>${esc(tn(m.t1))}</span><b>${v(0)}</b></div>
+  <div class="mrow ${w===m.t2?'win':''}"><span>${esc(tn(m.t2))}</span><b>${v(1)}</b></div>
+  ${m.bo>1&&gs?`<div class="gs">Jogos: ${gs}</div>`:''}</${tag}>`}
+
+function renderGames(){const gm=S.matches.filter(m=>GROUP.includes(m.stage)),done=gm.filter(m=>winner(m)!=null).length;
+  let h=`<div class="prog"><div style="width:${done/gm.length*100}%"></div></div><p class="hint c">${done} de ${gm.length} ${S.mode==='groups'?'séries':'jogos'} encerrados</p>`;
+  [...new Set(gm.map(m=>m.round))].sort((a,b)=>a-b).forEach(r=>{h+=`<h3>Rodada ${r}</h3>`+gm.filter(m=>m.round===r).map(matchCard).join('')});
+  if(done===gm.length)h+=`<button class="btn gold" data-a="tab" data-t="ko">Ir para o mata-mata</button>`;
+  return h}
+
+function renderKO(){const ko=S.matches.filter(m=>KO.includes(m.stage)),left=S.matches.filter(m=>GROUP.includes(m.stage)&&winner(m)==null).length;
+  if(!ko.length)return `<div class="card c"><h2>Mata-mata</h2><p>${S.mode==='groups'?(S.cross?'Semifinais cruzadas: 1º A × 2º B e 1º B × 2º A.':'Os 2 melhores de cada grupo são ordenados pela campanha: 1º × 4º e 2º × 3º.'):'Os 4 melhores da classificação: 1º × 4º e 2º × 3º.'}</p>
+    ${left?`<p class="hint">Faltam ${left} partida(s) da primeira fase.</p>`:''}${canEdit()?`<button class="btn gold" data-a="genko" ${left?'disabled':''}>Gerar semifinais</button>`:'<p class="hint">O organizador gera as semifinais quando a primeira fase acabar.</p>'}</div>`;
+  const f=ko.find(m=>m.stage==='F'),p=ko.find(m=>m.stage==='3P');let h='';
+  if(f&&winner(f)!=null){h+=`<div class="card"><div class="champ">Campeão: ${esc(tn(winner(f)))}</div><div class="pod">
+    <div class="p2"><em>2º</em>${esc(tn(loser(f)))}</div><div class="p1"><em>1º</em>${esc(tn(winner(f)))}</div><div class="p3"><em>3º</em>${p&&winner(p)!=null?esc(tn(winner(p))):'—'}</div></div></div>`}
+  h+=`<h3>Semifinais</h3>`+ko.filter(m=>m.stage.startsWith('SF')).sort((a,b)=>a.stage.localeCompare(b.stage)).map(matchCard).join('');
+  h+=`<h3>Final</h3>`+(f?matchCard(f):`<div class="match ph">Vencedor SF1 × Vencedor SF2</div>`);
+  h+=`<h3>Disputa de 3º lugar</h3>`+(p?matchCard(p):`<div class="match ph">Perdedor SF1 × Perdedor SF2</div>`);
+  if(canEdit())h+=`<button class="btn ghost" data-a="redoko">Refazer mata-mata pela classificação atual</button>`;
+  return h}
+
+function renderScore(){
+  if(!live)return `<div class="card c"><h2>Modo marcador</h2><p class="hint">Conectando ao servidor… Confira a internet.</p></div>`;
+  if(!canScore())return codeCard('marc');
+  const open=S.matches.filter(m=>!m.fin),liveM=open.filter(m=>status(m)==='live'),pend=open.filter(m=>status(m)!=='live');
+  let h=`<p class="hint">Escolha a partida da sua mesa, marque os tentos e, no fim, toque em <b>Enviar resultado</b>. O placar já aparece ao vivo para todo mundo enquanto você marca.</p>`;
+  if(liveM.length)h+=`<h3>Em andamento</h3>`+liveM.map(matchCard).join('');
+  if(pend.length)h+=`<h3>A jogar</h3>`+pend.map(matchCard).join('');
+  if(!open.length)h+=`<div class="card c"><p>Nenhuma partida aberta agora. ${S.matches.some(m=>m.stage==='SF1')?'':'Quando a primeira fase acabar, o organizador gera as semifinais.'}</p></div>`;
+  return h}
+
+function renderModal(){const el=$('#modal');const m=modal&&S&&S.matches.find(x=>x.id===modal.id);
+  if(!m){modal=null;el.hidden=true;el.innerHTML='';return}
+  const rw=rawWinner(m),[a,b]=wins(m),cur=modal.cur,g=m.games[cur]||[0,0],done=gameDone(g,m),sc=MODE==='scorer';
+  const pills=m.bo>1?m.games.map((gg,i)=>`<button class="pill ${i===cur?'on':''}" data-a="gsel" data-i="${i}">Jogo ${i+1}${gameDone(gg,m)?` <small>${gg[0]}–${gg[1]}</small>`:''}</button>`).join(''):'';
+  const side=s=>`<div class="side ${done&&g[s]>g[1-s]?'win':''}"><div class="tname">${esc(tn(s?m.t2:m.t1))}</div>
+    <input class="big" type="number" inputmode="numeric" min="0" max="${m.target}" id="sc${s}" data-s="${s}" value="${g[s]}" aria-label="Pontos de ${esc(tn(s?m.t2:m.t1))}">
+    <div class="pad">${[1,3,6,9,12].map(v=>`<button data-a="add" data-s="${s}" data-v="${v}">+${v}</button>`).join('')}<button class="minus" data-a="add" data-s="${s}" data-v="-1">−1</button></div></div>`;
+  const msg=rw!=null?(sc?`<b>${esc(tn(rw))}</b> venceu. Confira e toque em Enviar resultado.`:`<b>${esc(tn(rw))}</b> venceu a partida.`):done?'Jogo encerrado.':`Jogo até ${m.target} pontos · toque no número para digitar`;
+  const foot=sc?`<div class="row"><button class="btn ghost" data-a="close">Voltar</button><button class="btn gold" data-a="send" ${rw!=null?'':'disabled'}>Enviar resultado</button></div><button class="btn ghost" data-a="gzero">Zerar este jogo</button>`
+    :`<div class="row"><button class="btn ghost" data-a="gzero">Zerar este jogo</button><button class="btn gold" data-a="close">Salvar e fechar</button></div>`;
+  el.innerHTML=`<div class="sheet" role="dialog" aria-modal="true"><div class="shead"><div><small>${stageLabel(m)}</small><h2>${esc(tn(m.t1))} × ${esc(tn(m.t2))}</h2>${m.bo>1?`<div class="series">Série: <b>${a} × ${b}</b></div>`:''}</div><button class="x" data-a="close" aria-label="Fechar">✕</button></div>
+  ${pills?`<div class="pills">${pills}</div>`:''}
+  <div class="board">${side(0)}${side(1)}</div>
+  <p class="hint c">${msg}</p>${foot}</div>`;
+  el.hidden=false}
+
+function render(){needR=false;
+  const chip=live?`<span class="live">● Ao vivo · ${MODE==='scorer'?'marcador':owner?'você controla o placar':'atualiza sozinho'}</span>`:(MODE==='scorer'?'<span class="live">Marcador</span>':'');
+  $('#title').innerHTML=`${esc(S?S.title:'Torneio de Truco')}<small>${S?(S.mode==='groups'?'2 grupos · melhor de 3':'Todos contra todos · partida única')+` · ${S.teams.length} trios`:'Gerenciador do campeonato'}${chip}${netMsg?`<span class="net">${esc(netMsg)}</span>`:''}</small>`;
+  $('#bCopy').hidden=!S;$('#bNew').hidden=!S||!canEdit();
+  const tabs=MODE==='scorer'?[['score','Marcar'],['class','Classificação'],['ko','Mata-mata']]:[['class','Classificação'],['games','Jogos'],['ko','Mata-mata']];
+  if(!tabs.some(t=>t[0]===tab))tab=tabs[0][0];
+  $('#tabs').innerHTML=S?tabs.map(([k,l])=>`<button class="tab ${tab===k?'on':''}" data-a="tab" data-t="${k}">${l}</button>`).join(''):'';
+  if(MODE==='main'&&!canEdit())modal=null;
+  if(MODE==='scorer'&&!canScore())modal=null;
+  $('#bKey').hidden=!live||(MODE==='main'?owner:(owner||editor));
+  $('#app').innerHTML=!S&&MODE==='main'?(canEdit()?renderSetup():`<div class="card c"><h2>${loaded?'Aguardando o organizador':'Carregando o placar…'}</h2><p class="hint">${loaded?'O torneio ainda não foi montado. Esta tela atualiza sozinha.':'Conectando ao servidor.'}</p>${live?'<button class="btn ghost" data-a="join" data-r="org">Sou o organizador</button>':''}</div>`)
+    :!S?(canScore()?`<div class="card c"><h2>Aguardando o organizador</h2><p class="hint">Assim que o torneio for montado, as partidas aparecem aqui.</p></div>`:renderScore())
+    :tab==='score'?renderScore():tab==='class'?renderClass():tab==='games'?renderGames():renderKO();
+  renderModal()}
+
+/* ---------- ações ---------- */
+let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2400)}
+function ask(msg,yes,label='Confirmar'){dlgYes=yes;const d=$('#dlg');d.innerHTML=`<div class="card"><p style="margin-top:0">${esc(msg)}</p><div class="row"><button class="btn ghost" data-a="dno">Cancelar</button><button class="btn gold" data-a="dyes">${esc(label)}</button></div></div>`;d.hidden=false}
+function closeDlg(){$('#dlg').hidden=true;dlgYes=null}
+function curMatch(){return modal&&S&&S.matches.find(x=>x.id===modal.id)}
+function strip(m){while(m.games.length&&!m.games[m.games.length-1][0]&&!m.games[m.games.length-1][1])m.games.pop()}
+
+function openMatch(id){const m=S.matches.find(x=>x.id===id);if(!m)return;if(MODE==='scorer'&&m.fin)return;
+  if(rawWinner(m)==null&&(!m.games.length||gameDone(m.games[m.games.length-1],m)))m.games.push([0,0]);
+  modal={id,cur:Math.max(0,m.games.length-1)};render()}
+function closeMatch(){const m=curMatch();if(m){strip(m);if(MODE==='main')m.fin=rawWinner(m)!=null;pushResult(m,true)}
+  modal=null;refresh();save();render()}
+function setScore(s,val){const m=curMatch();if(!m)return;const g=m.games[modal.cur];if(!g)return;
+  val=Math.max(0,Math.min(m.target,val|0));
+  if(val>=m.target&&g[1-s]>=m.target){toast(`Só um trio pode fechar ${m.target}`);render();return}
+  const wasDone=gameDone(g,m);g[s]=val;normalize(m);
+  if(gameDone(g,m)&&!wasDone){const w=rawWinner(m),gw=g[0]>g[1]?m.t1:m.t2;
+    if(w!=null)toast(MODE==='scorer'?`${tn(w)} venceu! Toque em Enviar resultado`:`${tn(w)} venceu a partida!`);
+    else{if(modal.cur===m.games.length-1)m.games.push([0,0]);modal.cur=m.games.length-1;toast(`Jogo para ${tn(gw)}`)}}
+  if(rawWinner(m)==null)m.fin=false;else if(MODE==='main')m.fin=true;
+  modal.cur=Math.min(modal.cur,m.games.length-1);
+  pushResult(m,false);refresh();save();render()}
+
+document.addEventListener('click',e=>{if(e.target.id==='modal')return closeMatch();
+  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
+  const viewOnly=['tab','copy','dyes','dno','join','jok'],scoreOk=['open','close','add','gsel','gzero','send'];
+  if(!canEdit()&&!viewOnly.includes(a)&&!(canScore()&&scoreOk.includes(a)))return;
+  if(a==='n-'){draft.n=Math.max(4,draft.n-1);render()}
+  else if(a==='n+'){draft.n=Math.min(16,draft.n+1);render()}
+  else if(a==='start'){const names=draft.names.slice(0,draft.n).map((s,i)=>s.trim()||`Trio ${i+1}`);
+    const dup=names.find((x,i)=>names.findIndex(y=>y.toLowerCase()===x.toLowerCase())!==i);
+    if(dup)return toast(`Nome repetido: ${dup}`);
+    S={title:draft.title.trim()||'Torneio de Truco',teams:names.map((name,id)=>({id,name})),mode:draft.n%2?'league':'groups',target:+draft.target,koBo:+draft.koBo,cross:!!draft.cross,groups:[],matches:[]};
+    buildGroupStage();tab='class';save();render();scrollTo(0,0);toast(S.mode==='groups'?'Grupos sorteados!':'Tabela sorteada!')}
+  else if(a==='tab'){tab=b.dataset.t;render();scrollTo(0,0)}
+  else if(a==='redraw'){buildGroupStage();save();render();toast('Novo sorteio feito')}
+  else if(a==='genko'){genKO();refresh();save();render()}
+  else if(a==='redoko')ask('Apagar o mata-mata atual (inclusive placares) e gerar de novo com a classificação de agora?',()=>{genKO();refresh();save();render()},'Refazer');
+  else if(a==='open')openMatch(b.dataset.id);
+  else if(a==='close')closeMatch();
+  else if(a==='gsel'){modal.cur=+b.dataset.i;render()}
+  else if(a==='add'){const m=curMatch(),g=m&&m.games[modal.cur];if(!g)return;const v=+b.dataset.v;
+    if(v>0&&gameDone(g,m))return toast('Jogo encerrado. Use −1 para corrigir');setScore(+b.dataset.s,g[+b.dataset.s]+v)}
+  else if(a==='gzero'){const m=curMatch();if(!m)return;m.games[modal.cur]=[0,0];normalize(m);if(rawWinner(m)==null)m.fin=false;pushResult(m,false);save();render()}
+  else if(a==='send'){const m=curMatch();if(!m||rawWinner(m)==null)return;const[x,y]=wins(m),g0=m.games[0];
+    const sc=m.bo>1?`${x} × ${y}`:`${g0[0]} × ${g0[1]}`;
+    ask(`Enviar resultado: ${tn(m.t1)} ${sc} ${tn(m.t2)}? Depois de enviado, só o organizador corrige.`,()=>{strip(m);m.fin=true;pushResult(m,true);modal=null;refresh();save();render();toast('Resultado enviado! A tabela já foi atualizada')},'Enviar')}
+  else if(a==='copy')copyText();
+  else if(a==='new')ask('Apagar o torneio atual e começar outro?',()=>{draft.n=S.teams.length;draft.names=S.teams.map(t=>t.name);draft.title=S.title;S=null;modal=null;tab='class';save();render()},'Apagar');
+  else if(a==='dyes'){const f=dlgYes;closeDlg();f&&f()}
+  else if(a==='dno')closeDlg();
+  else if(a==='join'){const r=b.dataset.r||(MODE==='main'?'org':'marc');const d=$('#dlg');
+    d.innerHTML=`<div class="card"><h2>${r==='org'?'Código do organizador':'Código do marcador'}</h2><label for="codeIn">Digite o código</label><input type="text" id="codeIn" inputmode="numeric" autocomplete="off"><div class="row"><button class="btn ghost" data-a="dno">Cancelar</button><button class="btn gold" data-a="jok" data-r="${r}">Entrar</button></div></div>`;d.hidden=false;setTimeout(()=>$('#codeIn')?.focus(),50)}
+  else if(a==='jok'){const v=($('#codeIn')?.value||'').trim();if(v)claim(b.dataset.r,v)}});
+
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.classList.contains('nm'))draft.names[+t.dataset.i]=t.value;
+  else if(t.id==='ttl')draft.title=t.value});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='sTarget')draft.target=+t.value;else if(t.id==='sKo')draft.koBo=+t.value;else if(t.id==='sCross')draft.cross=t.value==='1';
+  else if(t.classList.contains('big'))setScore(+t.dataset.s,parseInt(t.value,10)||0)});
+document.addEventListener('focusin',e=>{if(e.target.classList.contains('big'))e.target.select()});
+document.addEventListener('focusout',()=>{if(needR)setTimeout(()=>{if(needR)safeRender()},0)});
+addEventListener('hashchange',()=>{MODE=location.hash==='#marcador'?'scorer':'main';tab=MODE==='scorer'?'score':'class';modal=null;render()});
+
+function copyText(){let out=`🏆 ${S.title}\n`;const st=S.mode==='groups'?[['A',0],['B',1]]:[['L',0]];
+  st.forEach(([s,gi])=>{out+=`\n${S.mode==='groups'?'Grupo '+s:'Classificação'}\n`;
+    table(S.groups[gi],[s]).forEach((r,i)=>out+=`${i+1}. ${tn(r.id)} — ${r.V}V | PF ${r.PF} | PS ${r.PS}\n`)});
+  const ko=S.matches.filter(m=>KO.includes(m.stage));
+  if(ko.length){out+=`\nMata-mata\n`;ko.forEach(m=>{const[a,b]=wins(m),g=m.games[0];out+=`${stageLabel(m).split(' ·')[0]}: ${tn(m.t1)} ${m.bo>1?a:(g?g[0]:'-')} x ${m.bo>1?b:(g?g[1]:'-')} ${tn(m.t2)}\n`});
+    const f=ko.find(m=>m.stage==='F');if(f&&winner(f)!=null)out+=`\nCampeão: ${tn(winner(f))}\n`}
+  const ok=()=>toast('Classificação copiada. É só colar no WhatsApp');
+  try{navigator.clipboard.writeText(out).then(ok,()=>fallback(out))}catch(e){fallback(out)}
+  function fallback(t){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();let r=false;try{r=document.execCommand('copy')}catch(e){}ta.remove();r?ok():toast('Não consegui copiar neste aparelho')}}
+
+/* ---------- inicialização ---------- */
+function start(d){
+  if(d&&d.S!==undefined){S=d.S;if(d.draft)draft=d.draft;if(d.tab)tab=d.tab}
+  else{try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}}
+  if(S&&!S.tid)S.tid='local';
+  render()}
+window.claude?.hot?.snapshot?.(()=>({S,draft,tab}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+
+/* ---------- ao vivo (Firebase) ---------- */
+function applyStruct(v){let ns=null;
+  try{ns=v&&typeof v.json==='string'?JSON.parse(v.json):null}catch(e){return}
+  if(ns&&(!Array.isArray(ns.teams)||!Array.isArray(ns.matches)))return;
+  if(JSON.stringify(ns)===structJSON())return;
+  const keep=modal;S=ns;if(S)S.matches.forEach(m=>{m.games=m.games||[];m.fin=!!m.fin});
+  if(keep&&S&&S.matches.find(m=>m.id===keep.id)){modal=null;refresh();modal=keep}else{modal=null;refresh()}
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  safeRender()}
+async function claim(role,code){if(!db||!fbUid)return toast('Ainda conectando, tente em instantes');
+  try{await db.ref('claims/'+role+'/'+fbUid).set(code)}catch(e){return toast('Código errado')}
+  if(role==='org'){owner=true;editor=true}else editor=true;
+  closeDlg();toast(role==='org'?'Você entrou como organizador':'Você entrou como marcador');
+  if(role==='org'&&loaded&&!remoteExists&&S&&MODE==='main'){if(S.tid==='local')S.tid=uid();save();S.matches.forEach(m=>{if(m.games.length)pushResult(m,true)})}
+  render()}
+(async()=>{if(!FB||!window.firebase){if(MODE==='scorer'){loaded=true;render()}return}
+  owner=false;live=true;setNet('Conectando…');
+  const tm=setTimeout(()=>setNet(S?'Sem conexão: o placar pode estar desatualizado':'Ainda não consegui conectar ao servidor'),10000);
+  try{firebase.initializeApp(FB);const cred=await firebase.auth().signInAnonymously();fbUid=cred.user.uid;db=firebase.database()}
+  catch(e){clearTimeout(tm);setNet('Não consegui conectar ao servidor');return}
+  try{const [o,mk]=await Promise.all([db.ref('claims/org/'+fbUid).get(),db.ref('claims/marc/'+fbUid).get()]);if(o.exists()){owner=true;editor=true}if(mk.exists())editor=true}catch(e){}
+  db.ref('resultados').on('value',snap=>{const all=snap.val()||{};let ch=false;
+    Object.keys(all).forEach(k=>{const x=all[k];if(!x)return;try{const g=JSON.parse(x.g);if(!Array.isArray(g))return;const prev=RES[k],nv={g,fin:!!x.fin};
+      if(!prev||JSON.stringify(prev)!==JSON.stringify(nv)){RES[k]=nv;ch=true}}catch(e){}});
+    if(ch&&S){refresh();safeRender()}},()=>{});
+  db.ref('torneio').on('value',snap=>{clearTimeout(tm);if(netMsg)setNet('');const v=snap.val();remoteExists=!!v;
+    if(!loaded){loaded=true;
+      if(v)applyStruct(v);
+      else if(owner&&MODE==='main'&&S){if(S.tid==='local')S.tid=uid();save();S.matches.forEach(m=>{if(m.games.length)pushResult(m,true)})}
+      else if(!owner){S=null;modal=null}
+      render();return}
+    if(owner&&MODE==='main'&&(W['torneio']?.busy||W['torneio']?.next))return;
+    applyStruct(v)},()=>{clearTimeout(tm);setNet('Conexão perdida: mostrando o último placar recebido')});
+  render();
+})();
+function setNet(m){netMsg=m;safeRender()}
+}
+
+</script>
+</body>
+</html>
